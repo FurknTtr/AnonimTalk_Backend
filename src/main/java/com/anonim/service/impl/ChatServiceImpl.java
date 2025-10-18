@@ -5,7 +5,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import com.anonim.dto.DtoMessage;
-import com.anonim.dto.DtoMessageUI;
 import com.anonim.entity.MessageEntity;
 import com.anonim.entity.RoomEntity;
 import com.anonim.entity.UserEntity;
@@ -40,18 +39,16 @@ public class ChatServiceImpl implements IChatService{
 
     // Sizin istediğiniz notifyMatchFound metodu
     public void notifyMatchFound(Integer userId1, Integer userId2, Integer roomId) {
-        messagingTemplate.convertAndSendToUser(
-            userId1.toString(),
-            "/queue/match-notifications",
-            roomId // Sadece roomId'yi gönderiyoruz
-        );
-
+        
+    	messagingTemplate.convertAndSend(
+    	        "/topic/match-notify/" + userId1,
+    	        roomId
+    	);
         
         
-        messagingTemplate.convertAndSendToUser(
-            userId2.toString(),
-            "/queue/match-notifications",
-            roomId // Sadece roomId'yi gönderiyoruz
+        messagingTemplate.convertAndSend(
+                "/topic/match-notify/" + userId2,
+                roomId
         );
     }
 
@@ -60,7 +57,7 @@ public class ChatServiceImpl implements IChatService{
 	@Override
 	public void saveAndBroadcastMessage(Integer roomId, DtoMessage dtoMessage) {
 		
-		RoomEntity room = roomRepository.getReferenceById(dtoMessage.getRoomId());
+		RoomEntity room = roomRepository.getReferenceById(roomId);
 		
 		UserEntity sender = userRepository.getReferenceById(dtoMessage.getSenderId());
 		
@@ -73,25 +70,62 @@ public class ChatServiceImpl implements IChatService{
 		
 		MessageEntity savedMessage = messageRepository.save(messageInfo);
 		
-		//geriye verecegim mesajı ayarladım
-		DtoMessageUI dtoMessageUI = new DtoMessageUI();
+		DtoMessage topicMessage = new DtoMessage();
 		
-		dtoMessageUI.setMessageId(savedMessage.getMessageId());
+		topicMessage.setSenderId(savedMessage.getSender().getUserId());
 		
-		dtoMessageUI.setRoomId(savedMessage.getRoom().getRoomId());
+		topicMessage.setTime(savedMessage.getTime());
 		
-		dtoMessageUI.setSenderId(savedMessage.getSender().getUserId());
+		topicMessage.setContent(savedMessage.getContent());
 		
-		dtoMessageUI.setSenderNickName(savedMessage.getSender().getUserName());
-		
-		dtoMessageUI.setTimestamp(savedMessage.getTime());
-		
-		dtoMessageUI.setContent(savedMessage.getContent());
-		
-		messagingTemplate.convertAndSend("/topic/chat/room/" + dtoMessageUI.getRoomId(), dtoMessageUI);
-
-	    System.out.println("Mesaj kaydedildi ve broadcast edildi: Oda " + dtoMessageUI.getRoomId() + " - " + dtoMessageUI.getSenderNickName() + ": " + dtoMessageUI.getContent());
+		messagingTemplate.convertAndSend("/topic/chat/" + savedMessage.getRoom().getRoomId() , topicMessage);
 	    
+	}
+
+    
+    @Transactional
+	@Override
+	public void addUserRoom(Integer roomId, DtoMessage dtoMessage) {
+		RoomEntity dbRoom = roomRepository.findRoomForUpdate(roomId);
+		
+		UserEntity user = userRepository.getReferenceById(dtoMessage.getSenderId());
+		
+		if(dbRoom.getUser1() == null) {
+			dbRoom.setUser1(user);
+		}else if (dbRoom.getUser2() == null) {
+			dbRoom.setUser2(user);
+		}else {
+			//burası harbi sıkıntı, yönetilmesi gerek,
+			System.out.println("Ilgili Room zaten dolu");
+		}
+		
+		roomRepository.save(dbRoom);
+		
+		//messagingTemplate.convertAndSend("/topic/chat/"+roomId, dtoMessage.getContent());
+		
+	}
+
+    
+    @Transactional
+	@Override
+	public void leaveUserRoom(Integer roomId, DtoMessage dtoMessage) {
+    	
+    	Integer userId = dtoMessage.getSenderId();
+    	
+		RoomEntity userRoom = roomRepository.getReferenceById(roomId);
+		
+		if(userRoom.getUser1().getUserId() == userId) {
+			userRoom.setUser1(null);
+		}else if(userRoom.getUser2().getUserId() == userId) {
+			userRoom.setUser2(null);
+		}else {
+			//yönetilmesi gerek gene sıkıntılı bi nokta
+			System.out.println("Hatalı bi talepte bulundunuz.");
+		}
+		
+		userRoom = roomRepository.save(userRoom);
+		
+		//messagingTemplate.convertAndSend("/topic/chat/"+roomId, dtoMessage.getContent());
 	}
     
     

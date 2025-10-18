@@ -13,9 +13,9 @@ public class DtoMessageUI {
 	
 	private Integer messageId;
 	
-    private Integer roomId;
-    
     private Integer senderId;
+	
+    private Integer roomId;
     
     private String senderNickName;
     

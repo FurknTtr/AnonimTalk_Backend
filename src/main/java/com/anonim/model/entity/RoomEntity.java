@@ -23,6 +23,7 @@ public class RoomEntity {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Integer roomId;
 	
+	
     @ManyToOne
     @JoinColumn(name = "user1_id")
     private UserEntity user1;
@@ -32,5 +33,5 @@ public class RoomEntity {
     @JoinColumn(name = "user2_id")
     private UserEntity user2;
 	
-	
+
 }

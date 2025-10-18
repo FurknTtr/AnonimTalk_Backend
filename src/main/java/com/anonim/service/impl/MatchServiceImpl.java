@@ -34,6 +34,7 @@ public class MatchServiceImpl implements IMatchService{
 	@Autowired
 	private IChatService chatService;
 
+
 	
 	@Override
 	@Transactional
@@ -56,17 +57,15 @@ public class MatchServiceImpl implements IMatchService{
 	public void proccessMatchMakingQueue() {
 		
 		while(userMatchList.size() >= 2) {
+			
 			DtoUserUI userUI1 = userMatchList.remove(); 
 			DtoUserUI userUI2 = userMatchList.remove();
 			
-			UserEntity user1 = userRepository.getReferenceById(userUI1.getUserId());
-			UserEntity user2 = userRepository.getReferenceById(userUI2.getUserId());
-			
-			RoomEntity room = new RoomEntity(null, user1, user2);
-			roomRepository.save(room);
+			RoomEntity room = new RoomEntity(null, null, null);
+			Integer tmpRoomId = roomRepository.save(room).getRoomId();
 			
 			
-			chatService.notifyMatchFound(userUI1.getUserId(), userUI2.getUserId(), room.getRoomId());
+			chatService.notifyMatchFound(userUI1.getUserId(), userUI2.getUserId(), tmpRoomId);
             
 		}
 	}
